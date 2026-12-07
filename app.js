@@ -170,7 +170,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
     <p class="note" style="margin:0 0 6px">${f.pages.length}쪽 · 「보내기」 끈 쪽은 PDF에서 빠집니다(안내문 쪽 등).</p>
     <div class="formwrap ${S.zoom?'zoom':''}" id="fw">${f.pages.map((p,i)=>`<label class="pgbar"><input type="checkbox" data-on="${i}" ${p.off?'':'checked'}> ${i+1}쪽 보내기</label><canvas data-p="${i}" width="${p.w}" height="${p.h}" aria-label="청구서 ${i+1}쪽" class="${p.off?'off':''}"></canvas>`).join('')}</div>
     <div class="fields" style="margin-top:10px">
-      ${labels.map(l=>`<label class="f">${esc(l)}<input data-v="${esc(l)}" value="${esc(S.vals[l]||'')}" autocomplete="off"></label>`).join('')}
+      ${labels.map(l=>`<label class="f">${esc(l)}<input data-v="${esc(l)}" value="${esc(S.vals[l]||'')}" autocomplete="off"${/주민번호/.test(l)?' inputmode="numeric" maxlength="14" placeholder="000000-0000000"':/휴대폰|계좌/.test(l)?' inputmode="tel"':''}></label>`).join('')}
       ${hasDate?`<label class="f">작성 날짜<input type="date" id="fDate" value="${esc(S.date)}"></label>`:''}
       ${signers.length?`<p class="note" style="margin:4px 0">✍ 서명: 양식의 빨간 서명 칸을 누르거나 아래 버튼 → 손가락으로 서명</p><div class="row">${signers.map(s=>`<button type="button" class="${S.sigs[s]?'':'primary'}" data-sig="${esc(s)}">${S.sigs[s]?'✓ ':'✍ '}${esc(s)} 서명</button>`).join('')}</div>`:''}
       ${!f.fields.length?'<p class="warn">위 도구를 고르고 양식 위의 자리를 눌러 칸을 넣으세요(처음 한 번). 칸 위치만 저장되고 고객 값은 저장되지 않습니다.</p>':''}
@@ -184,7 +184,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
   paintAll();
   a.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;renderForm()});
   $('#zoomBtn').onclick=()=>{S.zoom=!S.zoom;renderForm()};
-  a.querySelectorAll('[data-v]').forEach(i=>i.oninput=()=>{S.vals[i.dataset.v]=i.value;S.pdf=null;paintAll()});
+  a.querySelectorAll('[data-v]').forEach(i=>i.oninput=()=>{if(/주민번호/.test(i.dataset.v)){const d=i.value.replace(/\D/g,'').slice(0,13);i.value=d.length>6?d.slice(0,6)+'-'+d.slice(6):d}S.vals[i.dataset.v]=i.value;S.pdf=null;paintAll()});
   if($('#fDate'))$('#fDate').onchange=e=>{S.date=e.target.value||today();paintAll()};
   a.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>openSig(b.dataset.sig));
   $('#expBtn').onclick=exportForm;$('#impIn').onchange=importForm;
