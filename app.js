@@ -143,7 +143,7 @@ function paint(g,p,pi,edit){const W=p.w,H=p.h;g.drawImage(p.im,0,0,W,H);if(pi===
     g.font=`${fs}px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif`;g.textBaseline='middle';g.textAlign=f.a==='r'?'right':'left';g.fillStyle='#0b1f66';
     if(f.t==='check')tick(g,x,y-fs*.12,fs);
     else if(f.t==='date')g.fillText(dateText(f.f),x,y);
-    else if(f.t==='text'){const v=S.vals[f.l];if(v)g.fillText(v,x,y);else if(edit){g.fillStyle='rgba(30,90,200,.75)';g.fillText(`[${f.l}]`,x,y)}}
+    else if(f.t==='text'){const v=S.vals[f.l];if(v&&f.bx&&/^[\d\s-]+$/.test(v))boxText(g,f,v,W,y,fs);else if(v)fitText(g,p,v,x,y,fs);else if(edit){g.fillStyle='rgba(30,90,200,.75)';g.fillText(`[${f.l}]`,x,y)}}
     else if(f.t==='sig'){const w=W*.15*(f.s||1),sg=S.sigs[who(f)];
       if(sg){const h=Math.min(w*sg.height/sg.width,H*.06*(f.s||1)),ww=h*sg.width/sg.height;g.drawImage(sg,x-ww/2,y-h/2,ww,h)}
       else if(edit){g.save();g.setLineDash([10,8]);g.strokeStyle='rgba(200,60,40,.9)';g.lineWidth=3;g.fillStyle='rgba(255,240,236,.85)';g.fillRect(x-w/2,y-W*.02,w,W*.04);g.strokeRect(x-w/2,y-W*.02,w,W*.04);g.fillStyle='rgba(200,60,40,.95)';g.textAlign='center';g.font='bold '+W*.016+'px sans-serif';g.fillText(who(f)+' 서명',x,y);g.restore()}}
@@ -152,6 +152,20 @@ const who=f=>f.l||'청구인';
 const SIGNERS=['피보험자','계약자','청구인','수익자','대리인'];
 const LORDER=['피보험자','계약자','안내받을 분','청구인','수익자','대리인','사고','병명','병원','은행','계좌','예금주'];
 const lrank=l=>{const i=LORDER.findIndex(k=>l.startsWith(k));return i<0?99:i};
+/* 칸 오른쪽 경계(세로 선)를 양식 그림에서 찾아, 긴 값은 글자를 줄이고 · 뒤에 흰 바탕을 깔아 인쇄된 안내문과 안 겹치게 */
+function pageGray(p){if(p.gray)return p.gray;const c=document.createElement('canvas');c.width=p.w;c.height=p.h;const g=c.getContext('2d');g.drawImage(p.im,0,0,p.w,p.h);
+  const d=g.getImageData(0,0,p.w,p.h).data,a=new Uint8Array(p.w*p.h);for(let i=0;i<a.length;i++)a[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3<228?1:0;return p.gray=a}
+function roomRight(p,x,y,fs){const a=pageGray(p),W=p.w,y0=Math.max(0,Math.round(y-fs*.6)),y1=Math.min(p.h-1,Math.round(y+fs*.6)),n=y1-y0+1;
+  for(let c=Math.round(x+fs*.3);c<W*.985;c++){let k=0;for(let r=y0;r<=y1;r++)k+=a[r*W+c];if(k>=n*.9)return c-x-fs*.2}return W*.985-x}
+function fitText(g,p,v,x,y,fs){let tw=g.measureText(v).width;
+  if(g.textAlign!=='right'){const room=roomRight(p,x,y,fs);if(tw>room&&room>fs*1.5){const k=Math.max(.7,room/tw);g.font=g.font.replace(/^[\d.]+px/,fs*k+'px');fs*=k;tw=g.measureText(v).width}}
+  const x0=g.textAlign==='right'?x-tw:x;g.save();g.fillStyle='#fff';g.fillRect(x0-fs*.12,y-fs*.56,tw+fs*.24,fs*1.12);g.restore();g.fillText(v,x,y)}
+/* 한 칸에 한 글자 숫자 칸: 칸 가운데마다 숫자 하나 (칸이 모자라면 같은 간격으로 이어서) */
+function boxText(g,f,v,W,y,fs){const bx=f.bx,bg=f.bg||[bx.length],pt=bx.length>1?(bx[bx.length-1]-bx[0])/(bx.length-1):.03,parts=v.split('-').map(s=>s.replace(/\D/g,'')).filter(Boolean);
+  let pos=[];   /* 묶음(예: 3-4-4) 수가 값의 '-' 묶음과 같으면 묶음마다, 아니면 앞에서부터 차례로 */
+  if(bg.length>1&&parts.length===bg.length&&parts.every((s,i)=>s.length<=bg[i])){let k=0;parts.forEach((s,i)=>{for(let j=0;j<s.length;j++)pos.push([s[j],bx[k+j]]);k+=bg[i]})}
+  else{const d=parts.join('');for(let i=0;i<d.length;i++)pos.push([d[i],i<bx.length?bx[i]:bx[bx.length-1]+(i-bx.length+1)*pt])}
+  g.save();g.textAlign='center';g.font=g.font.replace(/^[\d.]+px/,Math.min(fs*1.1,pt*W*.8)+'px');pos.forEach(([c,x])=>g.fillText(c,x*W,y));g.restore()}
 function paintAll(){document.querySelectorAll('canvas[data-p]').forEach(cv=>{const i=+cv.dataset.p;paint(cv.getContext('2d'),S.form.pages[i],i,true)})}
 
 function renderForm(){const a=$('#formArea'),f=S.form;
@@ -266,7 +280,7 @@ async function exportForm(){const f=S.form,j={app:'claim-form',v:1,co:f.co,field
 async function importForm(e){const x=e.target.files[0];e.target.value='';if(!x)return;
   try{const j=JSON.parse(await x.text());if(j.app!=='claim-form'||!Array.isArray(j.pages))throw 0;
     const pages=[];for(const p of j.pages){if(!/^data:image\/(jpeg|png);base64,/.test(p.data))throw 0;pages.push({blob:await (await fetch(p.data)).blob(),w:+p.w,h:+p.h})}
-    const fields=(j.fields||[]).filter(f=>['text','check','date','sig'].includes(f.t)).map(f=>({t:f.t,p:+f.p||0,x:+f.x,y:+f.y,s:+f.s||1,...(f.t==='text'||f.t==='sig'?{l:String(f.l||(f.t==='sig'?'청구인':'칸')).slice(0,30)}:{}),...(f.t==='date'?{f:String(f.f||'full'),...(f.a==='r'?{a:'r'}:{})}:{})}));
+    const fields=(j.fields||[]).filter(f=>['text','check','date','sig'].includes(f.t)).map(f=>({t:f.t,p:+f.p||0,x:+f.x,y:+f.y,s:+f.s||1,...(f.t==='text'||f.t==='sig'?{l:String(f.l||(f.t==='sig'?'청구인':'칸')).slice(0,30)}:{}),...(Array.isArray(f.bx)?{bx:f.bx.slice(0,20).map(Number).filter(isFinite),...(Array.isArray(f.bg)?{bg:f.bg.slice(0,6).map(Number)}:{})}:{}),...(f.t==='date'?{f:String(f.f||'full'),...(f.a==='r'?{a:'r'}:{})}:{})}));
     const co=INS.some(r=>r[1]===j.co)?j.co:S.co;if(!co){toast('보험사를 먼저 고르세요');return}
     S.co=co;const fa=j.faxAt&&isFinite(j.faxAt.x)&&isFinite(j.faxAt.y)?{p:0,x:+j.faxAt.x,y:+j.faxAt.y,h:+j.faxAt.h||.014}:null;S.form={co,pages:await withImgs(pages),fields,...(fa?{faxAt:fa}:{})};S.tool='pick';await saveForm();$('#cvFax').value=insOf(co)?.[3]||'';renderCo();renderForm();toast(`${co} 양식을 가져왔습니다`)}
   catch(err){toast('양식 파일이 아닙니다')}}
@@ -282,10 +296,12 @@ function renderDocs(){const d=$('#docs');
   d.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=S.docs.splice(+b.dataset.del,1)[0];if(x.url)URL.revokeObjectURL(x.url);S.pdf=null;renderDocs()})}
 
 /* ───── 4. 표지 · PDF ───── */
+/* 표지 피보험자: 비워 두면 청구서에 적은 피보험자(없으면 청구인) 이름 */
+const cvName=()=>$('#cvName').value.trim()||S.vals['피보험자 성명']||S.vals['청구인 성명']||'';
 function cover(total){const W=1654,H=2339,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),F=s=>`${s}px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif`,m=me();
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#111';g.textBaseline='alphabetic';
   g.font='bold '+F(120);g.fillText('FAX',140,300);g.font='bold '+F(62);g.fillText('보험금 청구 서류',460,292);g.fillRect(140,350,W-280,8);
-  const rows=[['받는 곳',(S.co||'')+' 보험금 청구 담당자님'],['받는 팩스',$('#cvFax').value],['보내는 사람',[m.name,m.tel].filter(Boolean).join('  ·  ')],['피보험자',$('#cvName').value],['청구 내용',$('#cvWhat').value],['보낸 날짜',dateText('ko')],['총 매수',`${total}쪽 (이 표지 포함)`]];
+  const rows=[['받는 곳',(S.co||'')+' 보험금 청구 담당자님'],['받는 팩스',$('#cvFax').value],['보내는 사람',[m.name,m.tel].filter(Boolean).join('  ·  ')],['피보험자',cvName()],['청구 내용',$('#cvWhat').value],['보낸 날짜',dateText('ko')],['총 매수',`${total}쪽 (이 표지 포함)`]];
   let y=480;rows.forEach(([k,v])=>{g.strokeStyle='#999';g.lineWidth=2;g.strokeRect(140,y-70,W-280,120);g.fillStyle='#eef1f5';g.fillRect(142,y-68,330,116);g.fillStyle='#111';g.font='bold '+F(46);g.fillText(k,180,y+8);g.font=F(50);g.fillText(String(v||'').slice(0,40),520,y+8);y+=120});
   y+=60;g.font='bold '+F(46);g.fillText('전달 내용',140,y);y+=30;g.strokeRect(140,y,W-280,520);g.font=F(44);
   const memo=($('#cvMemo').value||'보험금 청구 서류를 보내 드립니다. 검토 부탁드립니다.').split('\n');let ly=y+80;memo.forEach(line=>{for(let i=0;i<line.length;i+=30){if(ly<y+500)g.fillText(line.slice(i,i+30),180,ly);ly+=66}});
@@ -297,7 +313,7 @@ async function buildPdf(){const {PDFDocument}=await loadPdfLib(),out=await PDFDo
   if(useCover)await addImgPage(out,await toJpeg(cover(total),1654,0,.85),...A4);
   for(const [p,i] of fp){const c=document.createElement('canvas');c.width=p.w;c.height=p.h;paint(c.getContext('2d'),p,i,false);await addImgPage(out,await toJpeg(c,1654,0,.85),A4[0],A4[0]*p.h/p.w)}
   for(let i=0;i<S.docs.length;i++){const x=S.docs[i];if(att[i])(await out.copyPages(att[i],att[i].getPageIndices())).forEach(p=>out.addPage(p));else await addImgPage(out,await toJpeg(x.file,2000,x.rot))}
-  const bytes=await out.save(),d=(S.date||today()).replace(/-/g,''),name=`${d}_${S.co||'보험사'}_${$('#cvName').value||'고객'}_청구.pdf`.replace(/[\\/:*?"<>|]/g,'_');
+  const bytes=await out.save(),d=(S.date||today()).replace(/-/g,''),name=`${d}_${S.co||'보험사'}_${cvName()||'고객'}_청구.pdf`.replace(/[\\/:*?"<>|]/g,'_');
   return{file:new File([bytes],name,{type:'application/pdf'}),total}}
 function saveFile(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
@@ -329,5 +345,7 @@ async function init(){await listSaved();await builtinIndex();renderCo();renderFo
   $('#resetAll').onclick=()=>{if(!confirm('이번 고객의 입력값 · 서명 · 서류 사진을 모두 지울까요? (양식과 칸 위치는 남습니다)'))return;
     S.vals={};S.sigs={};S.pdf=null;S.date=today();S.docs.forEach(x=>x.url&&URL.revokeObjectURL(x.url));S.docs=[];['cvName','cvWhat','cvMemo'].forEach(id=>$('#'+id).value='');
     renderForm();renderDocs();renderResult();window.scrollTo({top:0,behavior:'smooth'})};
+  /* 고객 값은 저장하지 않으니, 실수로 나가거나 새로고침하면 사라진다고 알림 */
+  addEventListener('beforeunload',e=>{if(Object.values(S.vals).some(Boolean)||Object.keys(S.sigs).length||S.docs.length){e.preventDefault();e.returnValue=''}});
   if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 init();
