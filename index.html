@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3B5A7E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="청구 도우미">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>보험금 청구 도우미</title>
+<style>
+:root{--navy:#3B5A7E;--teal:#5A9AA6;--line:#d5dbe3;--bg:#f3f5f8;--ink:#1d2633;--sub:#5c6878;--warn:#b5651d;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:19px;margin:0;font-weight:800;flex:1}
+header .reset{background:transparent;border:1px solid #ffffff88;color:#fff;border-radius:10px;padding:6px 10px;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:12px 12px calc(40px + env(safe-area-inset-bottom))}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:18px;display:flex;align-items:center;gap:8px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-size:15px;flex:none}
+.note{color:var(--sub);font-size:14px}
+.warn{background:#fff6ec;border:1px solid #f0cfa8;color:#6b3f12;border-radius:10px;padding:10px 12px;font-size:14px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--sub);margin-bottom:8px}
+input,select,textarea{font:inherit;font-size:17px;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;min-height:46px}
+textarea{min-height:70px}
+button,.btn{font:inherit;font-size:16px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:10px 14px;min-height:46px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.primary,.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:800}
+button.big{width:100%;min-height:56px;font-size:18px}
+button:disabled{opacity:.45}
+button.sm{min-height:38px;padding:6px 10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:16px;margin:8px 0}
+.info b{color:var(--sub);font-weight:400}
+.info a{color:var(--navy);font-weight:800}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;border:2px dashed var(--line);border-radius:var(--r);padding:16px;background:#fafbfc;cursor:pointer}
+.drop strong{font-size:16px}
+.hide{display:none!important}
+/* 청구서 편집 */
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tools button{flex:none}
+.tools button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:800}
+.formwrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#e9edf2;max-height:75vh;-webkit-overflow-scrolling:touch}
+.formwrap canvas{display:block;width:100%;height:auto;background:#fff;margin:0 auto 6px;touch-action:pan-x pan-y}
+.formwrap.zoom canvas{width:220%}
+.formwrap canvas.off{opacity:.35}
+.pgbar{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:15px;font-weight:800;color:var(--navy);position:sticky;left:0}
+.pgbar input{width:22px;min-height:22px}
+.fields{display:grid;gap:0}
+.fields label.f{margin-bottom:6px}
+/* 서류 */
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.doc{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;display:grid}
+.doc .th{aspect-ratio:3/4;background:#eef1f5 center/contain no-repeat;display:grid;place-items:center;font-weight:800;color:var(--sub);position:relative}
+.doc .th span{position:absolute;left:6px;top:6px;background:var(--navy);color:#fff;border-radius:8px;padding:0 7px;font-size:13px}
+.doc .bt{display:grid;grid-template-columns:repeat(4,1fr)}
+.doc .bt button{border:0;border-top:1px solid var(--line);border-radius:0;min-height:40px;padding:0;font-size:15px}
+.doc .bt button+button{border-left:1px solid var(--line)}
+/* 시트(아래에서 올라오는 창) */
+.sheet{position:fixed;inset:0;background:#0007;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet h3{margin:0 0 10px}
+.sigpad{width:100%;aspect-ratio:46/16;border:2px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;display:block}
+.result{display:grid;gap:8px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222d;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:15px;max-width:90vw;text-align:center}
+details summary{cursor:pointer;color:var(--navy);font-weight:800;font-size:15px}
+footer{font-size:13px;color:var(--sub);text-align:center;padding:8px 12px 24px}
+@media(min-width:700px){.grid2.w{grid-template-columns:1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>📠 보험금 청구 도우미</h1><button class="reset" id="resetAll" type="button">새 고객</button></header>
+<main>
+
+<section class="card" id="s1">
+  <h2><span class="num">1</span>보험사</h2>
+  <select id="co" aria-label="보험사"></select>
+  <div id="coInfo"></div>
+</section>
+
+<section class="card" id="s2">
+  <h2><span class="num">2</span>청구서 작성 · 서명</h2>
+  <div id="formArea"><p class="note">보험사를 먼저 고르세요.</p></div>
+</section>
+
+<section class="card" id="s3">
+  <h2><span class="num">3</span>서류 사진</h2>
+  <p class="note" style="margin-top:0">진단서 · 영수증 · 세부내역서 · 신분증 사본 등. 넣은 순서대로 청구서 뒤에 붙습니다.</p>
+  <div class="grid2">
+    <label class="btn primary">📷 사진 찍기<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+    <label class="btn">🖼 앨범 · PDF<input type="file" id="pick" accept="image/*,application/pdf" multiple hidden></label>
+  </div>
+  <div class="docs" id="docs"></div>
+</section>
+
+<section class="card" id="s4">
+  <h2><span class="num">4</span>팩스 표지 · 보내기</h2>
+  <label class="row" style="gap:8px;margin-bottom:8px"><input type="checkbox" id="useCover" checked style="width:22px;min-height:22px"> 팩스 표지 붙이기</label>
+  <div id="coverBox">
+    <div class="grid2 w">
+      <label class="f">피보험자<input id="cvName" autocomplete="off" placeholder="홍길동"></label>
+      <label class="f">청구 내용<input id="cvWhat" autocomplete="off" placeholder="실손 · 입원일당"></label>
+      <label class="f">받는 팩스<input id="cvFax" inputmode="tel" autocomplete="off"></label>
+      <label class="f">보내는 사람(내 이름)<input id="meName" autocomplete="name"></label>
+      <label class="f">내 연락처<input id="meTel" inputmode="tel" autocomplete="tel" placeholder="010-"></label>
+    </div>
+    <label class="f">전달 내용(선택)<textarea id="cvMemo" rows="2" placeholder="보험금 청구 서류를 보내 드립니다. 검토 부탁드립니다."></textarea></label>
+  </div>
+  <button class="primary big" id="build" type="button">PDF 만들기</button>
+  <div class="result hide" id="result"></div>
+  <p class="warn" style="margin-top:12px">고객이 내용을 직접 확인하고 서명해야 합니다(대리 서명 금지). 보험금 지급 여부와 금액은 보험사 심사로 정해집니다. 팩스 번호는 바뀔 수 있으니 보내기 전 보험사에 확인하세요.</p>
+</section>
+
+<footer>입력값 · 서명 · 서류 사진은 이 화면에만 있고 저장 · 전송되지 않습니다(새로고침하면 사라짐).<br>이 휴대폰에 저장되는 것: 빈 청구서 양식과 칸 위치, 내 이름 · 연락처.<br>보험사 연락처 기준일 2026-12-03</footer>
+</main>
+<div id="sheet"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

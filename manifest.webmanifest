@@ -1,0 +1,16 @@
+{
+  "name": "보험금 청구 도우미",
+  "short_name": "청구 도우미",
+  "description": "설계사용 보험금 청구서 작성 · 서명 · 서류 PDF · 모바일팩스",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#3B5A7E",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
