@@ -18,7 +18,7 @@ const INS=[
  ['손해','예별손해보험(구 MG손해)','1588-5959','0505-088-1646',''],
  ['손해','AIG손해보험','1544-2792','02-2011-4607','https://www.aig.co.kr/wt/dpwtm025.html?menuId=MS216'],
  ['손해','라이나손해보험(구 처브)','1566-5800','02-6742-3992','https://www.chubb.com/kr-kr/claims/report-a-claim.html'],
- ['손해','AXA손해보험','','',''],
+ ['손해','AXA손해보험','1566-2266','',''],
  ['생명','삼성생명','1588-3114','','https://www.samsunglife.com/individual/mysamsunglife/insurance/internet/MDP-MYINT020110M'],
  ['생명','한화생명','1588-6363','','https://www.hanwhalife.com/static/main/myPage/insurance/accident/document/MY_INAPADC_T10000.jsp'],
  ['생명','교보생명','1588-1001','','https://www.kyobo.com/dgt/web/customer/support/need-papers/list'],
@@ -70,7 +70,7 @@ async function idb(mode,fn){const d=await db();return new Promise((ok,no)=>{cons
 let SAVED=[];
 async function listSaved(){try{SAVED=(await idb('readonly',s=>s.getAllKeys()))||[]}catch(e){SAVED=[]}}
 async function saveForm(){const f=S.form;if(!f)return;
-  try{await idb('readwrite',s=>s.put({co:f.co,pages:f.pages.map(p=>({blob:p.blob,w:p.w,h:p.h,...(p.off?{off:true}:{})})),fields:f.fields,ts:Date.now()}));if(!SAVED.includes(f.co))SAVED.push(f.co)}
+  try{await idb('readwrite',s=>s.put({co:f.co,pages:f.pages.map(p=>({blob:p.blob,w:p.w,h:p.h,...(p.off?{off:true}:{})})),fields:f.fields,...(f.faxAt?{faxAt:f.faxAt}:{}),ts:Date.now()}));if(!SAVED.includes(f.co))SAVED.push(f.co)}
   catch(e){toast('양식을 이 휴대폰에 저장하지 못했습니다')}}
 
 /* ───── 그림 도구 ───── */
@@ -117,10 +117,10 @@ let FORMS=null,BUILTIN_FROM='';
 async function builtinIndex(){if(FORMS)return FORMS;try{const j=await (await fetch('forms/index.json')).json();FORMS=j.forms||{};BUILTIN_FROM=j.from||''}catch(e){FORMS={}}return FORMS}
 async function loadBuiltin(co){const ix=await builtinIndex(),b=ix[co];if(!b)return null;
   const pages=[];for(const p of b.pages){const r=await fetch(p.src);if(!r.ok)throw new Error('양식을 받지 못했습니다');pages.push({blob:await r.blob(),w:p.w,h:p.h,...(p.off?{off:true}:{})})}
-  return{co,pages:await withImgs(pages),fields:[],builtin:true}}
+  return{co,pages:await withImgs(pages),fields:[],builtin:true,...(b.fax?{faxAt:b.fax}:{})}}
 async function chooseCo(co){S.co=co;S.form=null;S.vals={};S.pdf=null;$('#result').classList.add('hide');
   const r=insOf(co);$('#cvFax').value=r?.[3]||'';renderCo();
-  if(co&&SAVED.includes(co)){try{const d=await idb('readonly',s=>s.get(co));if(d)S.form={co,pages:await withImgs(d.pages.map(p=>({...p}))),fields:d.fields||[]}}catch(e){}}
+  if(co&&SAVED.includes(co)){try{const d=await idb('readonly',s=>s.get(co));if(d)S.form={co,pages:await withImgs(d.pages.map(p=>({...p}))),fields:d.fields||[],...(d.faxAt?{faxAt:d.faxAt}:{})}}catch(e){}}
   if(co&&!S.form){$('#formArea').innerHTML='<p class="note">청구서 여는 중…</p>';try{S.form=await loadBuiltin(co)}catch(e){toast(e.message||'양식을 열지 못했습니다')}}
   if(S.co!==co)return;
   S.tool=S.form&&S.form.fields.length?'pick':'text';renderCo();renderForm()}
@@ -133,7 +133,12 @@ const TOOL_HELP={pick:'넣어 둔 칸을 누르면 내용 · 크기를 고치거
 function dateText(fmt){const [y,m,d]=(S.date||today()).split('-');return fmt==='y'?y:fmt==='m'?String(+m):fmt==='d'?String(+d):fmt==='ko'?`${y}년 ${+m}월 ${+d}일`:`${y}. ${m}. ${d}`}
 function tick(g,x,y,s){g.save();g.strokeStyle='#0b1f66';g.lineWidth=Math.max(3,s*.16);g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(x-s*.45,y);g.lineTo(x-s*.1,y+s*.38);g.lineTo(x+s*.5,y-s*.42);g.stroke();g.restore()}
 /* 한 쪽 그리기. edit=true 면 빈 칸 · 위치 점 표시 */
-function paint(g,p,pi,edit){const W=p.w,H=p.h;g.drawImage(p.im,0,0,W,H);
+/* 1쪽 위 빈자리에 청구 팩스 번호를 크게 */
+function faxLine(){const v=$('#cvFax').value.trim(),r=insOf(S.co);return v?'보험금 청구 팩스  '+v:r&&r[2]?'보험금 청구 팩스: 고객센터('+r[2]+') 문의':''}
+function paintFax(g,W,H){const a=S.form.faxAt,t=faxLine();if(!a||!t)return;const fs=Math.round(W*.021);g.save();g.font='800 '+fs+'px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif';g.textBaseline='middle';g.textAlign='left';
+  const tw=g.measureText(t).width,pad=fs*.35;let x=a.x*W;if(x+tw+pad>W*.97)x=Math.max(W*.03,W*.97-tw-pad);const y=a.y*H;
+  g.fillStyle='#fff';g.fillRect(x-pad,y-fs*.72,tw+pad*2,fs*1.44);g.strokeStyle='#000';g.lineWidth=Math.max(2,fs*.08);g.strokeRect(x-pad,y-fs*.72,tw+pad*2,fs*1.44);g.fillStyle='#000';g.fillText(t,x,y+fs*.04);g.restore()}
+function paint(g,p,pi,edit){const W=p.w,H=p.h;g.drawImage(p.im,0,0,W,H);if(pi===(S.form.faxAt?.p||0))paintFax(g,W,H);
   S.form.fields.forEach(f=>{if(f.p!==pi)return;const x=f.x*W,y=f.y*H,fs=W*.022*(f.s||1);
     g.font=`${fs}px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif`;g.textBaseline='middle';g.textAlign='left';g.fillStyle='#0b1f66';
     if(f.t==='check')tick(g,x,y-fs*.12,fs);
@@ -245,7 +250,7 @@ function cropSig(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height
 
 /* 양식 내보내기 · 가져오기 (빈 양식 + 칸 위치만) */
 const blobToData=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
-async function exportForm(){const f=S.form,j={app:'claim-form',v:1,co:f.co,fields:f.fields,pages:[]};
+async function exportForm(){const f=S.form,j={app:'claim-form',v:1,co:f.co,fields:f.fields,...(f.faxAt?{faxAt:f.faxAt}:{}),pages:[]};
   for(const p of f.pages)j.pages.push({w:p.w,h:p.h,data:await blobToData(p.blob)});
   saveFile(new Blob([JSON.stringify(j)],{type:'application/json'}),`청구서양식_${f.co}.json`)}
 async function importForm(e){const x=e.target.files[0];e.target.value='';if(!x)return;
@@ -253,7 +258,7 @@ async function importForm(e){const x=e.target.files[0];e.target.value='';if(!x)r
     const pages=[];for(const p of j.pages){if(!/^data:image\/(jpeg|png);base64,/.test(p.data))throw 0;pages.push({blob:await (await fetch(p.data)).blob(),w:+p.w,h:+p.h})}
     const fields=(j.fields||[]).filter(f=>['text','check','date','sig'].includes(f.t)).map(f=>({t:f.t,p:+f.p||0,x:+f.x,y:+f.y,s:+f.s||1,...(f.t==='text'?{l:String(f.l||'칸').slice(0,30)}:{}),...(f.t==='date'?{f:String(f.f||'full')}:{})}));
     const co=INS.some(r=>r[1]===j.co)?j.co:S.co;if(!co){toast('보험사를 먼저 고르세요');return}
-    S.co=co;S.form={co,pages:await withImgs(pages),fields};S.tool='pick';await saveForm();$('#cvFax').value=insOf(co)?.[3]||'';renderCo();renderForm();toast(`${co} 양식을 가져왔습니다`)}
+    S.co=co;const fa=j.faxAt&&isFinite(j.faxAt.x)&&isFinite(j.faxAt.y)?{p:0,x:+j.faxAt.x,y:+j.faxAt.y,h:+j.faxAt.h||.014}:null;S.form={co,pages:await withImgs(pages),fields,...(fa?{faxAt:fa}:{})};S.tool='pick';await saveForm();$('#cvFax').value=insOf(co)?.[3]||'';renderCo();renderForm();toast(`${co} 양식을 가져왔습니다`)}
   catch(err){toast('양식 파일이 아닙니다')}}
 
 /* ───── 3. 서류 사진 ───── */
@@ -303,7 +308,7 @@ async function init(){await listSaved();await builtinIndex();renderCo();renderFo
   const m=me();$('#meName').value=m.name||'';$('#meTel').value=m.tel||'';
   const saveMe=()=>{localStorage.setItem(ME_KEY,JSON.stringify({name:$('#meName').value.trim(),tel:$('#meTel').value.trim()}));S.pdf=null};
   $('#meName').oninput=$('#meTel').oninput=saveMe;
-  ['cvName','cvWhat','cvFax','cvMemo'].forEach(id=>$('#'+id).addEventListener('input',()=>{S.pdf=null;renderResult()}));
+  ['cvName','cvWhat','cvFax','cvMemo'].forEach(id=>$('#'+id).addEventListener('input',()=>{S.pdf=null;renderResult();if(id==='cvFax'&&S.form)paintAll()}));
   $('#co').onchange=e=>chooseCo(e.target.value);
   $('#cam').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};
   $('#pick').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};

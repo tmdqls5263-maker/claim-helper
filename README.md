@@ -20,8 +20,17 @@ python -m http.server 8791 --bind 127.0.0.1 --directory "C:\Users\User\Documents
 → 브라우저에서 http://127.0.0.1:8791/
 
 ## 휴대폰에서 쓰기
-휴대폰의 카메라 · 공유 · 홈 화면 추가는 **https 주소**에서만 됩니다 → GitHub Pages 같은 곳에 올려야 합니다(아직 안 함).
-올린 뒤 휴대폰 크롬/사파리로 열고 「홈 화면에 추가」.
+주소: **https://tmdqls5263-maker.github.io/claim-helper/** → 휴대폰 크롬/사파리로 열고 「홈 화면에 추가」.
+
+## 기본 청구서(forms/)
+- 34곳: 설계사.com 청구서 모음에서 받아(2026-12-07) `tools/build_forms.py` 로 변환. 설계사.com 머리글 · 미리 적힌 「서류 첨부하였습니다」는 지움.
+- 일부 양식은 동의 체크(✓)가 그림에 미리 찍혀 있음 → 고객 확인 필요. 새마을금고는 파일을 받지 못해 없음.
+- 보험사가 양식을 고치면 다시 받아 변환 후 배포.
+
+## 배포(고친 뒤)
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Users\User\Documents\보험금청구앱\tools\deploy.ps1" -Msg "바뀐 내용"
+```
 
 ## 파일
 `index.html`(화면) · `app.js`(동작 · 보험사 자료) · `sw.js`(오프라인) · `manifest.webmanifest` · 아이콘
