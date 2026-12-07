@@ -59,7 +59,7 @@ function toast(t,ms=2600){const d=document.createElement('div');d.className='toa
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 
 /* 상태 — 고객 값(vals · sig · docs · cover)은 메모리에만 */
-const S={co:'',form:null,tool:'pick',zoom:false,vals:{},date:today(),sig:null,docs:[],pdf:null,
+const S={co:'',form:null,tool:'pick',zoom:false,vals:{},date:today(),sigs:{},docs:[],pdf:null,
   lastLabel:'',size:1,dfmt:'full'};
 const ME_KEY='claim-me';
 const me=()=>{try{return JSON.parse(localStorage.getItem(ME_KEY)||'{}')}catch(e){return{}}};
@@ -117,7 +117,7 @@ let FORMS=null,BUILTIN_FROM='';
 async function builtinIndex(){if(FORMS)return FORMS;try{const j=await (await fetch('forms/index.json')).json();FORMS=j.forms||{};BUILTIN_FROM=j.from||''}catch(e){FORMS={}}return FORMS}
 async function loadBuiltin(co){const ix=await builtinIndex(),b=ix[co];if(!b)return null;
   const pages=[];for(const p of b.pages){const r=await fetch(p.src);if(!r.ok)throw new Error('양식을 받지 못했습니다');pages.push({blob:await r.blob(),w:p.w,h:p.h,...(p.off?{off:true}:{})})}
-  return{co,pages:await withImgs(pages),fields:[],builtin:true,...(b.fax?{faxAt:b.fax}:{})}}
+  return{co,pages:await withImgs(pages),fields:(b.fields||[]).map(x=>({...x})),builtin:true,...(b.fax?{faxAt:b.fax}:{})}}
 async function chooseCo(co){S.co=co;S.form=null;S.vals={};S.pdf=null;$('#result').classList.add('hide');
   const r=insOf(co);$('#cvFax').value=r?.[3]||'';renderCo();
   if(co&&SAVED.includes(co)){try{const d=await idb('readonly',s=>s.get(co));if(d)S.form={co,pages:await withImgs(d.pages.map(p=>({...p}))),fields:d.fields||[],...(d.faxAt?{faxAt:d.faxAt}:{})}}catch(e){}}
@@ -130,24 +130,28 @@ async function useOwnForm(x){toast('양식을 여는 중…');
 /* ───── 2. 청구서 ───── */
 const TOOLS=[['pick','👆 고치기'],['text','✏ 글자'],['check','✔ 체크'],['date','📅 날짜'],['sig','✍ 서명']];
 const TOOL_HELP={pick:'넣어 둔 칸을 누르면 내용 · 크기를 고치거나 지울 수 있습니다.',text:'글자가 <b>시작할 자리(왼쪽)</b>를 누르세요.',check:'□ 네모 <b>가운데</b>를 누르세요. ✔ 표시가 들어갑니다.',date:'날짜가 <b>시작할 자리</b>를 누르세요. 아래 「작성 날짜」가 들어갑니다.',sig:'서명이 들어갈 <b>가운데</b>를 누르세요.'};
-function dateText(fmt){const [y,m,d]=(S.date||today()).split('-');return fmt==='y'?y:fmt==='m'?String(+m):fmt==='d'?String(+d):fmt==='ko'?`${y}년 ${+m}월 ${+d}일`:`${y}. ${m}. ${d}`}
+function dateText(fmt){const [y,m,d]=(S.date||today()).split('-');return fmt==='yy'?y.slice(2):fmt==='y'?y:fmt==='m'?String(+m):fmt==='d'?String(+d):fmt==='ko'?`${y}년 ${+m}월 ${+d}일`:`${y}. ${m}. ${d}`}
 function tick(g,x,y,s){g.save();g.strokeStyle='#0b1f66';g.lineWidth=Math.max(3,s*.16);g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(x-s*.45,y);g.lineTo(x-s*.1,y+s*.38);g.lineTo(x+s*.5,y-s*.42);g.stroke();g.restore()}
 /* 한 쪽 그리기. edit=true 면 빈 칸 · 위치 점 표시 */
 /* 1쪽 위 빈자리에 청구 팩스 번호를 크게 */
 function faxLine(){const v=$('#cvFax').value.trim(),r=insOf(S.co);return v?'보험금 청구 팩스  '+v:r&&r[2]?'보험금 청구 팩스: 고객센터('+r[2]+') 문의':''}
-function paintFax(g,W,H){const a=S.form.faxAt,t=faxLine();if(!a||!t)return;const fs=Math.round(W*.021);g.save();g.font='800 '+fs+'px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif';g.textBaseline='middle';g.textAlign='left';
-  const tw=g.measureText(t).width,pad=fs*.35;let x=a.x*W;if(x+tw+pad>W*.97)x=Math.max(W*.03,W*.97-tw-pad);const y=a.y*H;
+function paintFax(g,W,H){const a=S.form.faxAt,t=faxLine();if(!a||!t)return;let fs=Math.round(W*.021);g.save();g.font='800 '+fs+'px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif';g.textBaseline='middle';g.textAlign='left';
+  let tw=g.measureText(t).width,pad=fs*.35;if(a.w&&tw+pad*2>a.w*W*1.02){fs=Math.max(W*.014,fs*a.w*W/(tw+pad*2));g.font='800 '+fs+'px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif';tw=g.measureText(t).width;pad=fs*.35}let x=a.x*W;if(x+tw+pad>W*.97)x=Math.max(W*.03,W*.97-tw-pad);const y=a.y*H;
   g.fillStyle='#fff';g.fillRect(x-pad,y-fs*.72,tw+pad*2,fs*1.44);g.strokeStyle='#000';g.lineWidth=Math.max(2,fs*.08);g.strokeRect(x-pad,y-fs*.72,tw+pad*2,fs*1.44);g.fillStyle='#000';g.fillText(t,x,y+fs*.04);g.restore()}
 function paint(g,p,pi,edit){const W=p.w,H=p.h;g.drawImage(p.im,0,0,W,H);if(pi===(S.form.faxAt?.p||0))paintFax(g,W,H);
   S.form.fields.forEach(f=>{if(f.p!==pi)return;const x=f.x*W,y=f.y*H,fs=W*.022*(f.s||1);
-    g.font=`${fs}px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif`;g.textBaseline='middle';g.textAlign='left';g.fillStyle='#0b1f66';
+    g.font=`${fs}px "Nanum Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif`;g.textBaseline='middle';g.textAlign=f.a==='r'?'right':'left';g.fillStyle='#0b1f66';
     if(f.t==='check')tick(g,x,y-fs*.12,fs);
     else if(f.t==='date')g.fillText(dateText(f.f),x,y);
     else if(f.t==='text'){const v=S.vals[f.l];if(v)g.fillText(v,x,y);else if(edit){g.fillStyle='rgba(30,90,200,.75)';g.fillText(`[${f.l}]`,x,y)}}
-    else if(f.t==='sig'){const w=W*.15*(f.s||1);
-      if(S.sig){const h=Math.min(w*S.sig.height/S.sig.width,H*.06*(f.s||1)),ww=h*S.sig.width/S.sig.height;g.drawImage(S.sig,x-ww/2,y-h/2,ww,h)}
-      else if(edit){g.save();g.setLineDash([10,8]);g.strokeStyle='rgba(200,60,40,.85)';g.lineWidth=3;g.strokeRect(x-w/2,y-W*.02,w,W*.04);g.fillStyle='rgba(200,60,40,.85)';g.textAlign='center';g.fillText('서명',x,y);g.restore()}}
+    else if(f.t==='sig'){const w=W*.15*(f.s||1),sg=S.sigs[who(f)];
+      if(sg){const h=Math.min(w*sg.height/sg.width,H*.06*(f.s||1)),ww=h*sg.width/sg.height;g.drawImage(sg,x-ww/2,y-h/2,ww,h)}
+      else if(edit){g.save();g.setLineDash([10,8]);g.strokeStyle='rgba(200,60,40,.9)';g.lineWidth=3;g.fillStyle='rgba(255,240,236,.85)';g.fillRect(x-w/2,y-W*.02,w,W*.04);g.strokeRect(x-w/2,y-W*.02,w,W*.04);g.fillStyle='rgba(200,60,40,.95)';g.textAlign='center';g.font='bold '+W*.016+'px sans-serif';g.fillText(who(f)+' 서명',x,y);g.restore()}}
     if(edit){g.save();g.fillStyle='rgba(224,138,0,.9)';g.beginPath();g.arc(x,y,7,0,7);g.fill();g.restore()}})}
+const who=f=>f.l||'청구인';
+const SIGNERS=['피보험자','계약자','청구인','수익자','대리인'];
+const LORDER=['피보험자','계약자','안내받을 분','청구인','수익자','대리인','사고','병명','병원','은행','계좌','예금주'];
+const lrank=l=>{const i=LORDER.findIndex(k=>l.startsWith(k));return i<0?99:i};
 function paintAll(){document.querySelectorAll('canvas[data-p]').forEach(cv=>{const i=+cv.dataset.p;paint(cv.getContext('2d'),S.form.pages[i],i,true)})}
 
 function renderForm(){const a=$('#formArea'),f=S.form;
@@ -159,7 +163,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
     <details><summary>팀원이 준 양식 파일 가져오기</summary><label class="btn sm" style="margin-top:6px">양식 파일 고르기<input type="file" id="impIn" accept=".json,application/json" hidden></label></details>`;
     $('#formIn').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)useOwnForm(x)};
     $('#impIn').onchange=importForm;return}
-  const labels=[...new Set(f.fields.filter(x=>x.t==='text').map(x=>x.l))],hasSig=f.fields.some(x=>x.t==='sig'),hasDate=f.fields.some(x=>x.t==='date');
+  const labels=[...new Set(f.fields.filter(x=>x.t==='text').map(x=>x.l))].sort((a,b)=>lrank(a)-lrank(b)),signers=[...new Set(f.fields.filter(x=>x.t==='sig').map(who))].sort((a,b)=>SIGNERS.indexOf(a)-SIGNERS.indexOf(b)),hasDate=f.fields.some(x=>x.t==='date');
   a.innerHTML=`<div class="tools" role="group" aria-label="넣을 칸">${TOOLS.map(([k,t])=>`<button type="button" class="sm" data-tool="${k}" aria-pressed="${S.tool===k}">${t}</button>`).join('')}
       <button type="button" class="sm" id="zoomBtn" aria-pressed="${S.zoom}">🔍 ${S.zoom?'작게':'크게'}</button></div>
     <p class="note" style="margin:0 0 6px">${TOOL_HELP[S.tool]}</p>
@@ -168,7 +172,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
     <div class="fields" style="margin-top:10px">
       ${labels.map(l=>`<label class="f">${esc(l)}<input data-v="${esc(l)}" value="${esc(S.vals[l]||'')}" autocomplete="off"></label>`).join('')}
       ${hasDate?`<label class="f">작성 날짜<input type="date" id="fDate" value="${esc(S.date)}"></label>`:''}
-      ${hasSig?`<div class="row"><button type="button" class="${S.sig?'':'primary'}" id="sigBtn">✍ ${S.sig?'서명 다시 받기':'고객 서명 받기'}</button>${S.sig?'<span class="note">서명 들어감 ✓</span>':''}</div>`:''}
+      ${signers.length?`<p class="note" style="margin:4px 0">✍ 서명: 양식의 빨간 서명 칸을 누르거나 아래 버튼 → 손가락으로 서명</p><div class="row">${signers.map(s=>`<button type="button" class="${S.sigs[s]?'':'primary'}" data-sig="${esc(s)}">${S.sigs[s]?'✓ ':'✍ '}${esc(s)} 서명</button>`).join('')}</div>`:''}
       ${!f.fields.length?'<p class="warn">위 도구를 고르고 양식 위의 자리를 눌러 칸을 넣으세요(처음 한 번). 칸 위치만 저장되고 고객 값은 저장되지 않습니다.</p>':''}
     </div>
     <details style="margin-top:10px"><summary>양식 관리</summary><div class="row" style="margin-top:8px">
@@ -182,7 +186,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
   $('#zoomBtn').onclick=()=>{S.zoom=!S.zoom;renderForm()};
   a.querySelectorAll('[data-v]').forEach(i=>i.oninput=()=>{S.vals[i.dataset.v]=i.value;S.pdf=null;paintAll()});
   if($('#fDate'))$('#fDate').onchange=e=>{S.date=e.target.value||today();paintAll()};
-  if($('#sigBtn'))$('#sigBtn').onclick=openSig;
+  a.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>openSig(b.dataset.sig));
   $('#expBtn').onclick=exportForm;$('#impIn').onchange=importForm;
   $('#ownIn').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x&&confirm('지금 양식 대신 올린 청구서를 쓸까요? 넣어 둔 칸 위치는 지워집니다.'))useOwnForm(x)};
   a.querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{const p=f.pages[+c.dataset.on];p.off=!c.checked;saveForm();S.pdf=null;renderForm()});
@@ -198,13 +202,15 @@ function bindTap(cv){let st=null;
 function nearest(pi,x,y,cssW){const p=S.form.pages[pi],lim=Math.max(22/cssW,.02);let best=null,bd=1e9;
   S.form.fields.forEach((f,i)=>{if(f.p!==pi)return;const d=Math.hypot(f.x-x,(f.y-y)*p.h/p.w);if(d<bd){bd=d;best=i}});return bd<=lim?best:null}
 function onTap(pi,x,y,cssW){const hit=nearest(pi,x,y,cssW);
-  if(hit!==null)return editField(hit);
+  if(hit!==null){const h=S.form.fields[hit];return h.t==='sig'&&S.tool!=='sig'?openSig(who(h),hit):editField(hit)}
   if(S.tool==='pick'){toast('위 도구(글자 · 체크 · 날짜 · 서명)를 고른 뒤 자리를 누르세요');return}
   const f={t:S.tool,p:pi,x,y,s:S.size};
   if(S.tool==='date')f.f=S.dfmt;
   if(S.tool==='text'){return askText(f)}
-  S.form.fields.push(f);saveForm();S.pdf=null;renderForm();
-  if(S.tool==='sig'&&!S.sig)setTimeout(openSig,150)}
+  if(S.tool==='sig'){return askSigner(f)}
+  S.form.fields.push(f);saveForm();S.pdf=null;renderForm()}
+function askSigner(f){sheet(`<h3>✍ 누구의 서명 칸인가요?</h3><div class="grid2">${SIGNERS.map(s=>`<button type="button" data-who="${s}">${s}</button>`).join('')}</div>`,bg=>{
+  bg.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{f.l=b.dataset.who;f.s=.8;S.form.fields.push(f);saveForm();S.pdf=null;closeSheet();renderForm();if(!S.sigs[f.l])setTimeout(()=>openSig(f.l),150)})})}
 
 /* 아래 시트 */
 function sheet(html,bind){const s=$('#sheet');s.innerHTML=`<div class="sheet"><div role="dialog" aria-modal="true">${html}</div></div>`;
@@ -225,24 +231,28 @@ function askText(f){const used=[...new Set(S.form.fields.filter(x=>x.t==='text')
 function editField(i){const f=S.form.fields[i],name={text:'글자 칸',check:'✔ 체크',date:'📅 날짜',sig:'✍ 서명'}[f.t];
   sheet(`<h3>${name}${f.t==='text'?' · '+esc(f.l):''}</h3>
     ${f.t==='text'?`<label class="f">이번 고객 내용 (저장 안 됨)<input id="shVal" value="${esc(S.vals[f.l]||'')}" autocomplete="off"></label>`:''}
-    ${f.t==='date'?dateSel(f.f||'full'):''}${f.t==='sig'&&!S.sig?'<button type="button" class="primary big" id="shSig" style="margin-bottom:8px">✍ 고객 서명 받기</button>':''}
+    ${f.t==='date'?dateSel(f.f||'full'):''}${f.t==='sig'?'<button type="button" class="primary big" id="shSig" style="margin-bottom:8px">✍ '+esc(who(f))+' 서명 받기</button>':''}
     ${sizeSel(f.s||1)}
     <div class="grid2"><button type="button" id="shDel">🗑 칸 지우기</button><button type="button" class="primary" id="shOk">확인</button></div>`,()=>{
-    if($('#shSig'))$('#shSig').onclick=()=>{closeSheet();openSig()};
+    if($('#shSig'))$('#shSig').onclick=()=>{closeSheet();openSig(who(f))};
     $('#shDel').onclick=()=>{S.form.fields.splice(i,1);saveForm();S.pdf=null;closeSheet();renderForm()};
     $('#shOk').onclick=()=>{f.s=+$('#shSz').value;if($('#shDf'))f.f=$('#shDf').value;if($('#shVal'))S.vals[f.l]=$('#shVal').value;saveForm();S.pdf=null;closeSheet();renderForm()}})}
 
 /* 서명: 손가락으로. 쓴 부분만 잘라 투명 그림으로 */
-function openSig(){sheet(`<h3>✍ 고객 서명</h3><p class="note" style="margin-top:0">고객이 직접 서명해 주세요. 저장되지 않습니다.</p>
+function openSig(w='청구인',fi){const others=Object.keys(S.sigs).filter(k=>k!==w);sheet(`<h3>✍ ${esc(w)} 서명</h3><p class="note" style="margin-top:0">${esc(w)} 본인이 직접 손가락으로 서명해 주세요(대리 서명 금지). 저장되지 않습니다.</p>
     <canvas class="sigpad" id="pad" width="920" height="320" aria-label="서명 쓰는 칸"></canvas>
-    <div class="grid2" style="margin-top:10px"><button type="button" id="padClr">지우기</button><button type="button" class="primary" id="padOk">서명 넣기</button></div>`,()=>{
+    <div class="grid2" style="margin-top:10px"><button type="button" id="padClr">지우기</button><button type="button" class="primary" id="padOk">서명 넣기</button></div>
+    ${others.length?`<div class="row" style="margin-top:8px"><span class="note">같은 사람이면:</span>${others.map(o=>`<button type="button" class="sm" data-cp="${esc(o)}">${esc(o)} 서명 그대로</button>`).join('')}</div>`:''}
+    ${fi!==undefined?'<p style="margin:8px 0 0"><button type="button" class="sm" id="padEdit">이 서명 칸 옮기기 · 지우기</button></p>':''}`,()=>{
   const pad=$('#pad'),g=pad.getContext('2d');let last=null,drawn=false;
   const pp=e=>{const r=pad.getBoundingClientRect();return{x:(e.clientX-r.left)*pad.width/r.width,y:(e.clientY-r.top)*pad.height/r.height}};
   pad.onpointerdown=e=>{last=pp(e);pad.setPointerCapture(e.pointerId);e.preventDefault()};
   pad.onpointermove=e=>{if(!last)return;const q=pp(e);g.strokeStyle='#14213d';g.lineWidth=7;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(last.x,last.y);g.lineTo(q.x,q.y);g.stroke();last=q;drawn=true};
   pad.onpointerup=pad.onpointercancel=()=>{last=null};
   $('#padClr').onclick=()=>{g.clearRect(0,0,pad.width,pad.height);drawn=false};
-  $('#padOk').onclick=()=>{if(!drawn){toast('서명을 먼저 써 주세요');return}S.sig=cropSig(pad);S.pdf=null;closeSheet();renderForm()}})}
+  $('#padOk').onclick=()=>{if(!drawn){toast('서명을 먼저 써 주세요');return}S.sigs[w]=cropSig(pad);S.pdf=null;closeSheet();renderForm()};
+  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{S.sigs[w]=S.sigs[b.dataset.cp];S.pdf=null;closeSheet();renderForm()});
+  if($('#padEdit'))$('#padEdit').onclick=()=>{closeSheet();editField(fi)}})}
 function cropSig(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=-1,y1=-1;
   for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2)if(d[(y*c.width+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   if(x1<0)return null;x0=Math.max(0,x0-8);y0=Math.max(0,y0-8);x1=Math.min(c.width,x1+8);y1=Math.min(c.height,y1+8);
@@ -256,7 +266,7 @@ async function exportForm(){const f=S.form,j={app:'claim-form',v:1,co:f.co,field
 async function importForm(e){const x=e.target.files[0];e.target.value='';if(!x)return;
   try{const j=JSON.parse(await x.text());if(j.app!=='claim-form'||!Array.isArray(j.pages))throw 0;
     const pages=[];for(const p of j.pages){if(!/^data:image\/(jpeg|png);base64,/.test(p.data))throw 0;pages.push({blob:await (await fetch(p.data)).blob(),w:+p.w,h:+p.h})}
-    const fields=(j.fields||[]).filter(f=>['text','check','date','sig'].includes(f.t)).map(f=>({t:f.t,p:+f.p||0,x:+f.x,y:+f.y,s:+f.s||1,...(f.t==='text'?{l:String(f.l||'칸').slice(0,30)}:{}),...(f.t==='date'?{f:String(f.f||'full')}:{})}));
+    const fields=(j.fields||[]).filter(f=>['text','check','date','sig'].includes(f.t)).map(f=>({t:f.t,p:+f.p||0,x:+f.x,y:+f.y,s:+f.s||1,...(f.t==='text'||f.t==='sig'?{l:String(f.l||(f.t==='sig'?'청구인':'칸')).slice(0,30)}:{}),...(f.t==='date'?{f:String(f.f||'full'),...(f.a==='r'?{a:'r'}:{})}:{})}));
     const co=INS.some(r=>r[1]===j.co)?j.co:S.co;if(!co){toast('보험사를 먼저 고르세요');return}
     S.co=co;const fa=j.faxAt&&isFinite(j.faxAt.x)&&isFinite(j.faxAt.y)?{p:0,x:+j.faxAt.x,y:+j.faxAt.y,h:+j.faxAt.h||.014}:null;S.form={co,pages:await withImgs(pages),fields,...(fa?{faxAt:fa}:{})};S.tool='pick';await saveForm();$('#cvFax').value=insOf(co)?.[3]||'';renderCo();renderForm();toast(`${co} 양식을 가져왔습니다`)}
   catch(err){toast('양식 파일이 아닙니다')}}
@@ -317,7 +327,7 @@ async function init(){await listSaved();await builtinIndex();renderCo();renderFo
     try{S.pdf=await buildPdf();renderResult();$('#result').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(err){toast(err.message||'PDF를 만들지 못했습니다')}
     b.disabled=false;b.textContent='PDF 만들기'};
   $('#resetAll').onclick=()=>{if(!confirm('이번 고객의 입력값 · 서명 · 서류 사진을 모두 지울까요? (양식과 칸 위치는 남습니다)'))return;
-    S.vals={};S.sig=null;S.pdf=null;S.date=today();S.docs.forEach(x=>x.url&&URL.revokeObjectURL(x.url));S.docs=[];['cvName','cvWhat','cvMemo'].forEach(id=>$('#'+id).value='');
+    S.vals={};S.sigs={};S.pdf=null;S.date=today();S.docs.forEach(x=>x.url&&URL.revokeObjectURL(x.url));S.docs=[];['cvName','cvWhat','cvMemo'].forEach(id=>$('#'+id).value='');
     renderForm();renderDocs();renderResult();window.scrollTo({top:0,behavior:'smooth'})};
   if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 init();

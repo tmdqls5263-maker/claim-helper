@@ -1,5 +1,5 @@
 /* 오프라인용: 앱 파일과 PDF 라이브러리(CDN)만 캐시. 고객 자료는 캐시하지 않음 */
-const V='claim-v3';
+const V='claim-v4';
 const SHELL=['./','index.html','app.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
 const CDN=/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
