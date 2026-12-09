@@ -321,11 +321,16 @@ function renderResult(){const r=$('#result'),p=S.pdf;if(!p){r.classList.add('hid
   const fax=$('#cvFax').value.trim(),canShare=!!(navigator.canShare&&navigator.canShare({files:[p.file]}));
   r.innerHTML=`<p class="note" style="margin:0">✅ <b>${esc(p.file.name)}</b> · ${p.total}쪽 · ${kb(p.file.size)}</p>
     <button type="button" class="primary big" id="goFax">📠 모바일팩스로 보내기</button>
+    <p class="note" style="margin:0 0 4px">받는 팩스 번호 <b>${esc(fax||'(없음)')}</b>를 복사하고 공유 창을 엽니다 → <b>모바일팩스 앱</b>(U+ · SK · KT 모바일팩스 등)을 고르고 받는 번호 칸에 붙여넣기 하세요.</p>
+    <button type="button" class="big kakao" id="goShare">💬 카톡 · 다른 앱으로 보내기</button>
+    <p class="note" style="margin:0 0 4px">공유 창에서 <b>카카오톡</b>(고객 · 나와의 채팅) · 문자 · 메일 · 드라이브 등을 고르세요.</p>
     <div class="grid2"><button type="button" id="goView">👁 미리보기</button><button type="button" id="goSave">💾 PDF 저장</button></div>
-    <p class="note" style="margin:0">누르면 받는 팩스 번호 <b>${esc(fax||'(없음)')}</b>를 복사하고 공유 창을 엽니다 → <b>모바일팩스 앱</b>(U+ · SK · KT 모바일팩스 등)을 고르고 받는 번호 칸에 붙여넣기 하세요.${canShare?'':'<br>⚠ 이 기기는 파일 공유를 지원하지 않아 PDF로 저장됩니다(PC는 카카오톡 「나와의 채팅」으로 휴대폰에 보내기).'}</p>`;
+    ${canShare?'':'<p class="note" style="margin:0">⚠ 이 기기는 파일 공유를 지원하지 않아 PDF로 저장됩니다(PC는 카카오톡 「나와의 채팅」으로 휴대폰에 보내기).</p>'}`;
+  const share=async(okMsg,saveMsg)=>{if(canShare){try{await navigator.share({files:[p.file],title:p.file.name});toast(okMsg)}catch(e){if(e.name!=='AbortError'){saveFile(p.file,p.file.name);toast('공유가 안 되어 PDF로 저장했습니다')}}}
+    else{saveFile(p.file,p.file.name);toast(saveMsg)}};
   $('#goFax').onclick=async()=>{const ok=fax&&await copyText(fax.replace(/[^\d]/g,''));
-    if(canShare){try{await navigator.share({files:[p.file],title:p.file.name});toast(ok?'팩스 번호를 복사했습니다 · 팩스 앱에서 붙여넣기':'보냈습니다')}catch(e){if(e.name!=='AbortError'){saveFile(p.file,p.file.name);toast('공유가 안 되어 PDF로 저장했습니다')}}}
-    else{saveFile(p.file,p.file.name);toast(ok?'PDF 저장 · 팩스 번호 복사됨':'PDF로 저장했습니다')}};
+    share(ok?'팩스 번호를 복사했습니다 · 팩스 앱에서 붙여넣기':'보냈습니다',ok?'PDF 저장 · 팩스 번호 복사됨':'PDF로 저장했습니다')};
+  $('#goShare').onclick=()=>share('보냈습니다','PDF로 저장했습니다');
   $('#goSave').onclick=()=>saveFile(p.file,p.file.name);
   $('#goView').onclick=()=>{const u=URL.createObjectURL(p.file);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}}
 
