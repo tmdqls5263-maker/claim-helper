@@ -1,5 +1,5 @@
 /* 오프라인용: 앱 파일과 PDF 라이브러리(CDN)만 캐시. 고객 자료는 캐시하지 않음 */
-const V='claim-v11';
+const V='claim-v12';
 const SHELL=['./','index.html','app.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','logo.png'];
 const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
 const CDN=/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//;

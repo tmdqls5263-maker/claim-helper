@@ -77,10 +77,11 @@ async function saveForm(){const f=S.form;if(!f)return;
 function loadImg(blob){return new Promise((ok,no)=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('그림을 열지 못했습니다'))};im.src=u})}
 const canvasBlob=(c,q=.85)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 /* 그림 → 긴 변 max 이하, rot(0/90/180/270) 돌린 JPEG */
-async function toJpeg(src,max,rot=0,q=.82){
+async function toJpeg(src,max,rot=0,q=.82,bw=false){
   const im=src instanceof Blob?await loadImg(src):src,W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,r=Math.min(1,max/Math.max(W,H));
   const w=Math.round(W*r),h=Math.round(H*r),sw=rot%180?h:w,sh=rot%180?w:h,c=document.createElement('canvas');c.width=sw;c.height=sh;
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,sw,sh);g.translate(sw/2,sh/2);g.rotate(rot*Math.PI/180);g.drawImage(im,-w/2,-h/2,w,h);
+  if(bw){g.setTransform(1,0,0,1,0,0);bwCanvas(c)}
   const b=await canvasBlob(c,q);return{bytes:new Uint8Array(await b.arrayBuffer()),w:sw,h:sh}}
 let _pdfLib=null;
 function loadPdfLib(){return _pdfLib||(_pdfLib=new Promise((ok,no)=>{if(window.PDFLib)return ok(window.PDFLib);
@@ -297,6 +298,46 @@ function renderDocs(){const d=$('#docs');
   d.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{const x=S.docs[+b.dataset.rot];x.rot=(x.rot+90)%360;S.pdf=null;renderDocs()});
   d.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=S.docs.splice(+b.dataset.del,1)[0];if(x.url)URL.revokeObjectURL(x.url);S.pdf=null;renderDocs()})}
 
+/* 청구 종류별 챙길 서류 — 일반적인 예(보험사 · 금액 · 상품마다 다름). 체크는 메모리에만 */
+const NEED_COMMON=['보험금 청구서(보험사 양식 · 본인 서명)','신분증 사본','통장 사본(청구인 명의가 아니면 보험사에 확인)'];
+const NEED={
+  '실손 통원':['진료비 영수증','진료비 세부내역서(비급여가 있으면)','약제비 영수증(약국)','처방전(질병분류기호가 적힌 것 · 보험사가 요청하면)'],
+  '실손 입원':['입 · 퇴원 확인서(병명 · 질병코드)','진료비 영수증','진료비 세부내역서'],
+  '진단비':['진단서(병명 · 질병코드)','검사 결과지(예: 암은 조직검사 결과지)','진료기록 사본(보험사가 요청하면)'],
+  '수술비':['수술확인서(수술명 · 수술일 · 코드)','또는 진단서에 수술 내용이 적힌 것'],
+  '입원일당':['입 · 퇴원 확인서(입원 기간 · 병명)'],
+  '상해 · 골절':['진단서 또는 초진 기록(다친 부위 · 원인)','사고 경위(보험사 양식)','교통사고면 사고 사실 확인 자료(보험사 안내대로)'],
+  '후유장해':['후유장해 진단서(장해 부위 · 정도 · 판정 근거)','관련 검사 자료(영상 판독 등)']};
+const NEED_EXTRA=['대리 청구 · 미성년자: 위임장 · 가족관계 서류(보험사에 확인)'];
+const needSt={k:new Set(['실손 통원']),ck:new Set()};
+function needList(){return[...NEED_COMMON,...[...needSt.k].flatMap(k=>NEED[k]),...NEED_EXTRA].filter((x,i,a)=>{const k=s=>s.replace(/\(.*\)$/,'');return a.findIndex(y=>k(y)===k(x))===i})}
+function renderNeed(){const b=$('#need');if(!b)return;const L=needList();
+  b.innerHTML=`<p class="note" style="margin:8px 0 0">해당하는 것을 모두 고르세요(여러 개 가능). 아래는 <b>일반적인 예</b>이고, 보험사 · 청구 금액에 따라 줄거나 더 필요할 수 있습니다 → 1번 「청구 서류 · 청구서 받기」로 확인.</p>
+    <div class="nk">${Object.keys(NEED).map(k=>`<button type="button" class="sm" data-nk="${esc(k)}" aria-pressed="${needSt.k.has(k)}">${esc(k)}</button>`).join('')}</div>
+    <ul>${L.map((x,i)=>`<li class="${needSt.ck.has(x)?'ok':''}"><label><input type="checkbox" data-nc="${i}" ${needSt.ck.has(x)?'checked':''}><span>${esc(x)}</span></label></li>`).join('')}</ul>
+    <div class="row"><button type="button" class="sm" id="needCp">남은 서류 목록 복사(고객 안내용)</button></div>
+    <h4>알아 두기</h4>
+    <p class="note" style="margin:0">· 실손은 <b>실손24</b> 앱 · 누리집(silson24.or.kr, ☎1811-3000)에서 연계된 병원 · 약국 서류를 보험사로 바로 보낼 수도 있습니다(병원 연계 여부 확인).<br>· 보험금 청구권은 <b>3년</b>이 지나면 소멸시효로 사라질 수 있습니다(상법 662조). 지난 진료도 3년 안이면 함께 챙기세요.<br>· 받을 담보가 여러 개면 처음에 한꺼번에 청구하세요.</p>`;
+  b.querySelectorAll('[data-nk]').forEach(x=>x.onclick=()=>{const k=x.dataset.nk;needSt.k.has(k)?needSt.k.delete(k):needSt.k.add(k);renderNeed()});
+  b.querySelectorAll('[data-nc]').forEach(x=>x.onchange=()=>{const v=L[+x.dataset.nc];x.checked?needSt.ck.add(v):needSt.ck.delete(v);x.closest('li').classList.toggle('ok',x.checked)});
+  $('#needCp').onclick=async()=>{const left=needList().filter(x=>!needSt.ck.has(x));if(!left.length){toast('남은 서류가 없습니다');return}
+    const t=`[보험금 청구 준비 서류${S.co?' · '+S.co:''}]\n`+left.map(x=>'□ '+x).join('\n')+'\n※ 보험사 · 청구 금액에 따라 달라질 수 있습니다.';
+    toast(await copyText(t)?'복사했습니다 · 카톡에 붙여넣기 하세요':'복사하지 못했습니다')}}
+
+/* 사진 서류 흑백 · 선명하게: 종이(밝은 쪽)를 흰색으로, 글씨는 진하게 */
+/* 칸(블록)마다 가장 밝은 값 = 그 자리 종이 색 → 종이 색으로 나눠서 그림자 · 얼룩을 지움 */
+function bwCanvas(c){const W=c.width,H=c.height,g=c.getContext('2d'),d=g.getImageData(0,0,W,H),a=d.data,gr=new Uint8Array(W*H);
+  for(let i=0,j=0;j<gr.length;i+=4,j++)gr[j]=(a[i]*.299+a[i+1]*.587+a[i+2]*.114)|0;
+  const B=Math.max(16,Math.round(Math.max(W,H)/40)),nx=Math.ceil(W/B),ny=Math.ceil(H/B),m=new Float32Array(nx*ny);
+  for(let by=0;by<ny;by++)for(let bx=0;bx<nx;bx++){let mx=0;for(let y=by*B;y<Math.min(H,by*B+B);y+=2)for(let x=bx*B;x<Math.min(W,bx*B+B);x+=2){const v=gr[y*W+x];if(v>mx)mx=v}m[by*nx+bx]=mx}
+  const bg=new Float32Array(nx*ny);  /* 이웃 칸과 비교해 글씨로 꽉 찬 칸이 어둡게 잡히지 않게 */
+  for(let by=0;by<ny;by++)for(let bx=0;bx<nx;bx++){let mx=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=bx+dx,Y=by+dy;if(X>=0&&Y>=0&&X<nx&&Y<ny&&m[Y*nx+X]>mx)mx=m[Y*nx+X]}bg[by*nx+bx]=Math.max(40,mx)}
+  for(let y=0;y<H;y++){const fy=Math.min(ny-1,Math.max(0,y/B-.5)),y0=fy|0,y1=Math.min(ny-1,y0+1),ty=fy-y0;
+    for(let x=0;x<W;x++){const fx=Math.min(nx-1,Math.max(0,x/B-.5)),x0=fx|0,x1=Math.min(nx-1,x0+1),tx=fx-x0;
+      const b=(bg[y0*nx+x0]*(1-tx)+bg[y0*nx+x1]*tx)*(1-ty)+(bg[y1*nx+x0]*(1-tx)+bg[y1*nx+x1]*tx)*ty;
+      const r=gr[y*W+x]/b,o=r>=.88?255:r<=.42?0:Math.pow((r-.42)/.46,1.3)*255,i=(y*W+x)*4;a[i]=a[i+1]=a[i+2]=o}}
+  g.putImageData(d,0,0)}
+
 /* ───── 4. 표지 · PDF ───── */
 /* 표지 피보험자: 비워 두면 청구서에 적은 피보험자(없으면 청구인) 이름 */
 const cvName=()=>$('#cvName').value.trim()||S.vals['피보험자 성명']||S.vals['청구인 성명']||'';
@@ -314,7 +355,7 @@ async function buildPdf(){const {PDFDocument}=await loadPdfLib(),out=await PDFDo
   if(!formN&&!attN)throw new Error('청구서나 서류 사진을 먼저 넣으세요');
   if(useCover)await addImgPage(out,await toJpeg(cover(total),1654,0,.85),...A4);
   for(const [p,i] of fp){const c=document.createElement('canvas');c.width=p.w;c.height=p.h;paint(c.getContext('2d'),p,i,false);await addImgPage(out,await toJpeg(c,1654,0,.85),A4[0],A4[0]*p.h/p.w)}
-  for(let i=0;i<S.docs.length;i++){const x=S.docs[i];if(att[i])(await out.copyPages(att[i],att[i].getPageIndices())).forEach(p=>out.addPage(p));else await addImgPage(out,await toJpeg(x.file,2000,x.rot))}
+  for(let i=0;i<S.docs.length;i++){const x=S.docs[i];if(att[i])(await out.copyPages(att[i],att[i].getPageIndices())).forEach(p=>out.addPage(p));else await addImgPage(out,await toJpeg(x.file,2000,x.rot,.82,$('#useBw').checked))}
   const bytes=await out.save(),d=(S.date||today()).replace(/-/g,''),name=`${d}_${S.co||'보험사'}_${cvName()||'고객'}_청구.pdf`.replace(/[\\/:*?"<>|]/g,'_');
   return{file:new File([bytes],name,{type:'application/pdf'}),total}}
 function saveFile(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
@@ -351,13 +392,16 @@ async function init(){await listSaved();await builtinIndex();renderCo();renderFo
   $('#co').onchange=e=>chooseCo(e.target.value);
   $('#cam').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};
   $('#pick').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};
+  renderNeed();
+  const BW_KEY='claim-bw';$('#useBw').checked=localStorage.getItem(BW_KEY)==='1';
+  $('#useBw').onchange=e=>{localStorage.setItem(BW_KEY,e.target.checked?'1':'0');S.pdf=null;renderResult()};
   $('#useCover').onchange=e=>{$('#coverBox').classList.toggle('hide',!e.target.checked);S.pdf=null;renderResult()};
   $('#build').onclick=async e=>{const b=e.currentTarget,miss=missing();if(miss&&!confirm(miss+'\n\n그대로 PDF를 만들까요?'))return;b.disabled=true;b.textContent='만드는 중…';
     try{S.pdf=await buildPdf();renderResult();$('#result').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(err){toast(err.message||'PDF를 만들지 못했습니다')}
     b.disabled=false;b.textContent='PDF 만들기'};
   $('#resetAll').onclick=()=>{if(!confirm('이번 고객의 입력값 · 서명 · 서류 사진을 모두 지울까요? (양식과 칸 위치는 남습니다)'))return;
     S.vals={};S.sigs={};S.pdf=null;S.date=today();S.docs.forEach(x=>x.url&&URL.revokeObjectURL(x.url));S.docs=[];['cvName','cvWhat','cvMemo'].forEach(id=>$('#'+id).value='');
-    renderForm();renderDocs();renderResult();window.scrollTo({top:0,behavior:'smooth'})};
+    needSt.ck.clear();renderNeed();renderForm();renderDocs();renderResult();window.scrollTo({top:0,behavior:'smooth'})};
   /* 고객 값은 저장하지 않으니, 실수로 나가거나 새로고침하면 사라진다고 알림 */
   addEventListener('beforeunload',e=>{if(Object.values(S.vals).some(Boolean)||Object.keys(S.sigs).length||S.docs.length){e.preventDefault();e.returnValue=''}});
   if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
