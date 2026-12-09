@@ -289,11 +289,15 @@ async function importForm(e){const x=e.target.files[0];e.target.value='';if(!x)r
   catch(err){toast('양식 파일이 아닙니다')}}
 
 /* ───── 3. 서류 사진 ───── */
-function addDocs(files){for(const f of files){if(!(isPdf(f)||/^image\//.test(f.type)))continue;S.docs.push({file:f,rot:0,url:isPdf(f)?'':URL.createObjectURL(f)})}S.pdf=null;renderDocs()}
+function addDocs(files){for(const f of files){if(!(isPdf(f)||/^image\//.test(f.type)))continue;const x={file:f,rot:0,url:isPdf(f)?'':URL.createObjectURL(f)};S.docs.push(x);if(isPdf(f))pdfThumb(x)}S.pdf=null;renderDocs()}
+/* PDF 서류: 첫 쪽 작은 그림 + 쪽 수 (못 읽으면 'PDF' 글자 그대로) */
+async function pdfThumb(x){try{const doc=await pdfjs().getDocument({data:new Uint8Array(await x.file.arrayBuffer()),cMapUrl:PDF_CMAP,cMapPacked:true}).promise;x.np=doc.numPages;
+  const pg=await doc.getPage(1),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:300/v.width}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:vp}).promise;x.th=c.toDataURL('image/jpeg',.7);if(S.docs.includes(x))renderDocs()}catch(e){}}
 function renderDocs(){const d=$('#docs');
-  d.innerHTML=S.docs.map((x,i)=>`<div class="doc"><div class="th" style="${x.url?`background-image:url('${x.url}');transform:rotate(${x.rot}deg)`:''}">${x.url?'':'PDF'}<span>${i+1}</span></div>
+  d.innerHTML=S.docs.map((x,i)=>{const bg=x.url||x.th;return`<div class="doc"><div class="th">${bg?`<i style="background-image:url('${bg}');transform:rotate(${x.rot}deg)"></i>`:'PDF'}<span>${i+1}${x.np?` · ${x.np}쪽`:''}</span></div>
     <div class="bt"><button type="button" data-mv="${i}" data-d="-1" aria-label="앞으로" ${i?'':'disabled'}>◀</button><button type="button" data-mv="${i}" data-d="1" aria-label="뒤로" ${i<S.docs.length-1?'':'disabled'}>▶</button>
-    <button type="button" data-rot="${i}" aria-label="돌리기" ${x.url?'':'disabled'}>⟳</button><button type="button" data-del="${i}" aria-label="빼기">✕</button></div></div>`).join('');
+    <button type="button" data-rot="${i}" aria-label="돌리기" ${x.url?'':'disabled'}>⟳</button><button type="button" data-del="${i}" aria-label="빼기">✕</button></div></div>`}).join('');
   d.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mv,j=i+ +b.dataset.d;[S.docs[i],S.docs[j]]=[S.docs[j],S.docs[i]];S.pdf=null;renderDocs()});
   d.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{const x=S.docs[+b.dataset.rot];x.rot=(x.rot+90)%360;S.pdf=null;renderDocs()});
   d.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=S.docs.splice(+b.dataset.del,1)[0];if(x.url)URL.revokeObjectURL(x.url);S.pdf=null;renderDocs()})}

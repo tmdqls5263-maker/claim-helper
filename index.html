@@ -56,7 +56,9 @@ button.sm{min-height:38px;padding:6px 10px;font-size:14px}
 .docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
 .doc{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;display:grid}
 .doc .th{aspect-ratio:3/4;background:#eef1f5 center/contain no-repeat;display:grid;place-items:center;font-weight:800;color:var(--sub);position:relative}
-.doc .th span{position:absolute;left:6px;top:6px;background:var(--navy);color:#fff;border-radius:8px;padding:0 7px;font-size:13px}
+.doc .th{overflow:hidden}
+.doc .th i{position:absolute;inset:4px;background:center/contain no-repeat;transition:transform .2s}
+.doc .th span{z-index:1;position:absolute;left:6px;top:6px;background:var(--navy);color:#fff;border-radius:8px;padding:0 7px;font-size:13px}
 .doc .bt{display:grid;grid-template-columns:repeat(4,1fr)}
 .doc .bt button{border:0;border-top:1px solid var(--line);border-radius:0;min-height:40px;padding:0;font-size:15px}
 .doc .bt button+button{border-left:1px solid var(--line)}
@@ -157,7 +159,7 @@ button.kakao{background:#FEE500;color:#191600;box-shadow:0 6px 16px rgba(200,170
 <section class="card" id="s4">
   <h2><span class="num">4</span>팩스 표지 · 보내기</h2>
   <label class="row" style="gap:8px;margin-bottom:8px"><input type="checkbox" id="useCover" checked style="width:22px;min-height:22px"> 팩스 표지 붙이기</label>
-  <label class="row" style="gap:8px;margin-bottom:8px"><input type="checkbox" id="useBw" style="width:22px;min-height:22px"> 서류 사진을 흑백 · 선명하게 (팩스용 · 그림자 줄이고 파일 작게)</label>
+  <label class="row" style="gap:8px;margin-bottom:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="useBw" style="width:22px;min-height:22px;flex:none;margin-top:2px"> 서류 사진을 흑백 · 선명하게 (팩스용 · 그림자 줄이고 파일 작게)</label>
   <div id="coverBox">
     <div class="grid2 w">
       <label class="f">피보험자<input id="cvName" autocomplete="off" placeholder="홍길동"></label>
