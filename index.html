@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#3B5A7E">
+<meta name="theme-color" content="#f2f5f9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="청구 도우미">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
 <title>보험금 청구 도우미</title>
 <style>
 :root{--navy:#3B5A7E;--teal:#5A9AA6;--line:#d5dbe3;--bg:#f3f5f8;--ink:#1d2633;--sub:#5c6878;--warn:#b5651d;--r:14px}
@@ -69,10 +70,56 @@ button.sm{min-height:38px;padding:6px 10px;font-size:14px}
 details summary{cursor:pointer;color:var(--navy);font-weight:800;font-size:15px}
 footer{font-size:13px;color:var(--sub);text-align:center;padding:8px 12px 24px}
 @media(min-width:700px){.grid2.w{grid-template-columns:1fr 1fr 1fr}}
+/* ── 2026-12-09 새 디자인: 깔끔한 카드 · 유리 헤더 · 부드러운 입력칸 ── */
+:root{--navy:#2F5486;--navy2:#4A78B0;--teal:#2E9C9F;--line:#e4e9f0;--bg:#f2f5f9;--ink:#141c27;--sub:#66728a;--fill:#f4f6fa;--r:20px;
+  --sh:0 1px 2px rgba(18,38,68,.05),0 8px 28px rgba(18,38,68,.07)}
+html,body{font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;
+  background:radial-gradient(1200px 420px at 50% -120px,#dfe9f6 0,transparent 70%) no-repeat,var(--bg)}
+header{background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);color:var(--ink);border-bottom:1px solid rgba(20,40,70,.06);padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
+header h1{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;letter-spacing:-.02em}
+header h1 .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,var(--navy),var(--navy2));box-shadow:0 4px 12px rgba(47,84,134,.3)}
+header h1 small{display:block;font-size:12px;font-weight:500;color:var(--sub);letter-spacing:0;margin-top:1px}
+header .reset{background:var(--fill);border:0;color:var(--navy);font-weight:700;border-radius:999px;padding:8px 14px;min-height:38px}
+main{padding:16px 14px calc(48px + env(safe-area-inset-bottom))}
+.card{border:0;border-radius:var(--r);padding:20px 18px;margin-bottom:14px;box-shadow:var(--sh)}
+.card h2{font-size:18px;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+.num{width:30px;height:30px;border-radius:10px;font-size:14px;font-weight:800;background:linear-gradient(135deg,var(--navy),var(--navy2));box-shadow:0 3px 8px rgba(47,84,134,.25)}
+.note{font-size:14px;line-height:1.55}
+label.f{font-size:13px;font-weight:600;gap:6px;margin-bottom:10px}
+input,select,textarea{background:var(--fill);border:1.5px solid transparent;border-radius:12px;padding:11px 14px;transition:border-color .15s,background .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;background:#fff;border-color:var(--navy2);box-shadow:0 0 0 4px rgba(74,120,176,.15)}
+input::placeholder,textarea::placeholder{color:#a3acbb}
+select{appearance:none;-webkit-appearance:none;padding-right:40px;font-weight:600;
+  background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2366728a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center}
+input[type=checkbox]{accent-color:var(--navy);background:none;box-shadow:none}
+button,.btn{border:0;background:var(--fill);color:var(--ink);font-weight:700;border-radius:14px;transition:transform .12s,box-shadow .15s,background .15s}
+button:active,.btn:active{transform:scale(.97)}
+button.primary,.btn.primary{background:linear-gradient(135deg,var(--navy),var(--navy2));box-shadow:0 6px 16px rgba(47,84,134,.28)}
+button.big{min-height:58px;border-radius:16px;font-size:18px}
+button.sm{border-radius:10px;font-weight:600}
+.info{background:var(--fill);border-radius:14px;padding:12px 14px;font-size:15px;gap:6px 14px}
+.info b{font-weight:500}
+.drop{border:2px dashed #cdd6e2;background:var(--fill);border-radius:16px;padding:20px}
+.warn{background:#fff8ef;border:0;border-left:4px solid #f0a54a;border-radius:12px;color:#6b4214;line-height:1.6}
+.tools button[aria-pressed=true]{background:var(--teal);box-shadow:0 4px 12px rgba(46,156,159,.3)}
+.formwrap{border:0;border-radius:14px;background:#e8edf3;box-shadow:inset 0 1px 3px rgba(18,38,68,.08)}
+.formwrap canvas{box-shadow:0 2px 8px rgba(18,38,68,.1)}
+.pgbar{font-size:14px}
+.doc{border:0;border-radius:14px;box-shadow:var(--sh)}
+.doc .th{background-color:var(--fill)}
+.doc .th span{border-radius:999px;padding:1px 9px;font-weight:700;background:rgba(20,28,39,.72)}
+.doc .bt button{background:#fff;border-top:1px solid var(--line);font-weight:600}
+.sheet{background:rgba(12,20,32,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.sheet>div{border-radius:24px 24px 0 0;padding-top:12px;box-shadow:0 -10px 40px rgba(0,0,0,.15)}
+.sheet>div::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:#d5dbe4;margin:0 auto 12px}
+.sigpad{border:2px dashed #cdd6e2;border-radius:16px;background:#fcfdfe}
+.toast{background:rgba(20,28,39,.92);border-radius:999px;padding:12px 20px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+details summary{color:var(--navy)}
+footer{line-height:1.7;color:#8a94a6}
 </style>
 </head>
 <body>
-<header><h1>📠 보험금 청구 도우미</h1><button class="reset" id="resetAll" type="button">새 고객</button></header>
+<header><h1><span class="logo">📠</span><span>보험금 청구 도우미<small>청구서 · 서명 · 서류를 팩스 한 번에</small></span></h1><button class="reset" id="resetAll" type="button">새 고객</button></header>
 <main>
 
 <section class="card" id="s1">
