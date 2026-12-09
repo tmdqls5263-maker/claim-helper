@@ -118,7 +118,9 @@ async function builtinIndex(){if(FORMS)return FORMS;try{const j=await (await fet
 async function loadBuiltin(co){const ix=await builtinIndex(),b=ix[co];if(!b)return null;
   const pages=[];for(const p of b.pages){const r=await fetch(p.src);if(!r.ok)throw new Error('양식을 받지 못했습니다');pages.push({blob:await r.blob(),w:p.w,h:p.h,...(p.off?{off:true}:{})})}
   return{co,pages:await withImgs(pages),fields:(b.fields||[]).map(x=>({...x})),builtin:true,...(b.fax?{faxAt:b.fax}:{})}}
-async function chooseCo(co){S.co=co;S.form=null;S.vals={};S.pdf=null;$('#result').classList.add('hide');
+async function chooseCo(co){/* 같은 고객을 여러 보험사에 청구: 입력값은 옮기고, 서명은 보험사마다 새로 */
+  const had=S.co&&co&&S.co!==co,kept=Object.values(S.vals).some(Boolean),hadSig=Object.keys(S.sigs).length;S.co=co;S.form=null;S.pdf=null;
+  if(had){S.sigs={};if(kept||hadSig)setTimeout(()=>toast((kept?'입력한 내용은 그대로 옮겼습니다. ':'')+(hadSig?'서명은 이 보험사 청구서에 다시 받아 주세요':'확인해 주세요'),4000),300)}$('#result').classList.add('hide');
   const r=insOf(co);$('#cvFax').value=r?.[3]||'';renderCo();
   if(co&&SAVED.includes(co)){try{const d=await idb('readonly',s=>s.get(co));if(d)S.form={co,pages:await withImgs(d.pages.map(p=>({...p}))),fields:d.fields||[],...(d.faxAt?{faxAt:d.faxAt}:{})}}catch(e){}}
   if(co&&!S.form){$('#formArea').innerHTML='<p class="note">청구서 여는 중…</p>';try{S.form=await loadBuiltin(co)}catch(e){toast(e.message||'양식을 열지 못했습니다')}}
@@ -172,7 +174,7 @@ function renderForm(){const a=$('#formArea'),f=S.form;
   if(!S.co){a.innerHTML='<p class="note">보험사를 먼저 고르세요.</p>';return}
   if(!f){a.innerHTML=`<label class="drop" id="formDrop"><strong>${esc(S.co)} 빈 청구서를 올리세요</strong>
       <span class="note">PDF 또는 사진 · 처음 한 번만 · 고객 정보가 없는 빈 양식</span><input type="file" id="formIn" accept="application/pdf,image/*" hidden></label>
-    <p class="note">빈 청구서는 위 「청구 서류 · 청구서 받기」나 설계사.com 「청구서」에서 받을 수 있습니다. 칸 위치는 이 휴대폰에 저장돼 다음 고객부터 값만 넣으면 됩니다.</p>
+    <p class="note">빈 청구서는 위 「청구 서류 · 청구서 받기」에서 받을 수 있습니다. 칸 위치는 이 휴대폰에 저장돼 다음 고객부터 값만 넣으면 됩니다.</p>
     <p class="note">청구서 없이 <b>표지 + 서류 사진</b>만 보내도 됩니다 → 3번으로.</p>
     <details><summary>팀원이 준 양식 파일 가져오기</summary><label class="btn sm" style="margin-top:6px">양식 파일 고르기<input type="file" id="impIn" accept=".json,application/json" hidden></label></details>`;
     $('#formIn').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)useOwnForm(x)};
@@ -302,7 +304,7 @@ function cover(total){const W=1654,H=2339,c=document.createElement('canvas');c.w
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#111';g.textBaseline='alphabetic';
   g.font='bold '+F(120);g.fillText('FAX',140,300);g.font='bold '+F(62);g.fillText('보험금 청구 서류',460,292);g.fillRect(140,350,W-280,8);
   const rows=[['받는 곳',(S.co||'')+' 보험금 청구 담당자님'],['받는 팩스',$('#cvFax').value],['보내는 사람',[m.name,m.tel].filter(Boolean).join('  ·  ')],['피보험자',cvName()],['청구 내용',$('#cvWhat').value],['보낸 날짜',dateText('ko')],['총 매수',`${total}쪽 (이 표지 포함)`]];
-  let y=480;rows.forEach(([k,v])=>{g.strokeStyle='#999';g.lineWidth=2;g.strokeRect(140,y-70,W-280,120);g.fillStyle='#eef1f5';g.fillRect(142,y-68,330,116);g.fillStyle='#111';g.font='bold '+F(46);g.fillText(k,180,y+8);g.font=F(50);g.fillText(String(v||'').slice(0,40),520,y+8);y+=120});
+  let y=480;rows.forEach(([k,v])=>{g.strokeStyle='#999';g.lineWidth=2;g.strokeRect(140,y-70,W-280,120);g.fillStyle='#eef1f5';g.fillRect(142,y-68,330,116);g.fillStyle='#111';g.font='bold '+F(46);g.fillText(k,180,y+8);const s=String(v||'').slice(0,60);let z=50;g.font=F(z);while(z>30&&g.measureText(s).width>W-280-400){z-=2;g.font=F(z)}g.fillText(s,520,y+8);y+=120});
   y+=60;g.font='bold '+F(46);g.fillText('전달 내용',140,y);y+=30;g.strokeRect(140,y,W-280,520);g.font=F(44);
   const memo=($('#cvMemo').value||'보험금 청구 서류를 보내 드립니다. 검토 부탁드립니다.').split('\n');let ly=y+80;memo.forEach(line=>{for(let i=0;i<line.length;i+=30){if(ly<y+500)g.fillText(line.slice(i,i+30),180,ly);ly+=66}});
   g.font=F(36);g.fillStyle='#555';g.fillText('※ 이 팩스에는 개인정보가 들어 있습니다.',140,H-200);g.fillText('   받을 분이 아니면 보낸 사람에게 알리고 폐기해 주세요.',140,H-148);return c}
@@ -334,6 +336,12 @@ function renderResult(){const r=$('#result'),p=S.pdf;if(!p){r.classList.add('hid
   $('#goSave').onclick=()=>saveFile(p.file,p.file.name);
   $('#goView').onclick=()=>{const u=URL.createObjectURL(p.file);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}}
 
+/* PDF 만들기 전: 서명 안 한 칸 · 비어 있는 글자 칸 알림 */
+function missing(){const f=S.form;if(!f)return '';const on=x=>!f.pages[x.p]?.off;
+  /* 대리인 · 안내받을 분 같은 선택 칸은 빼고, 꼭 필요한 것(피보험자 · 계좌)만 */
+  const sg=[...new Set(f.fields.filter(x=>x.t==='sig'&&on(x)&&who(x)!=='대리인'&&!S.sigs[who(x)]).map(who))],
+    tx=[...new Set(f.fields.filter(x=>x.t==='text'&&on(x)&&/^피보험자|은행|계좌|예금주/.test(x.l)&&!String(S.vals[x.l]||'').trim()).map(x=>x.l))];
+  return [sg.length?'✍ 서명 안 함: '+sg.join(', '):'',tx.length?'✏ 빈 칸: '+tx.slice(0,8).join(', ')+(tx.length>8?' 외 '+(tx.length-8)+'개':''):''].filter(Boolean).join('\n')}
 /* ───── 시작 ───── */
 async function init(){await listSaved();await builtinIndex();renderCo();renderForm();renderDocs();
   const m=me();$('#meName').value=m.name||'';$('#meTel').value=m.tel||'';
@@ -344,7 +352,7 @@ async function init(){await listSaved();await builtinIndex();renderCo();renderFo
   $('#cam').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};
   $('#pick').onchange=e=>{addDocs([...e.target.files]);e.target.value=''};
   $('#useCover').onchange=e=>{$('#coverBox').classList.toggle('hide',!e.target.checked);S.pdf=null;renderResult()};
-  $('#build').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='만드는 중…';
+  $('#build').onclick=async e=>{const b=e.currentTarget,miss=missing();if(miss&&!confirm(miss+'\n\n그대로 PDF를 만들까요?'))return;b.disabled=true;b.textContent='만드는 중…';
     try{S.pdf=await buildPdf();renderResult();$('#result').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(err){toast(err.message||'PDF를 만들지 못했습니다')}
     b.disabled=false;b.textContent='PDF 만들기'};
   $('#resetAll').onclick=()=>{if(!confirm('이번 고객의 입력값 · 서명 · 서류 사진을 모두 지울까요? (양식과 칸 위치는 남습니다)'))return;
