@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2f5f9">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="청구 도우미">
+<meta name="apple-mobile-web-app-title" content="천진 청구">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
-<title>보험금 청구 도우미</title>
+<title>천진 보험금 청구 도우미</title>
 <style>
 :root{--navy:#3B5A7E;--teal:#5A9AA6;--line:#d5dbe3;--bg:#f3f5f8;--ink:#1d2633;--sub:#5c6878;--warn:#b5651d;--r:14px}
 *{box-sizing:border-box}
@@ -77,7 +77,7 @@ html,body{font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Ma
   background:radial-gradient(1200px 420px at 50% -120px,#dfe9f6 0,transparent 70%) no-repeat,var(--bg)}
 header{background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);color:var(--ink);border-bottom:1px solid rgba(20,40,70,.06);padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
 header h1{font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;letter-spacing:-.02em}
-header h1 .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,var(--navy),var(--navy2));box-shadow:0 4px 12px rgba(47,84,134,.3)}
+header h1 .logo{width:40px;height:40px;border-radius:12px;object-fit:contain;padding:5px;background:linear-gradient(160deg,#263e64,#162642);box-shadow:0 4px 12px rgba(22,38,66,.3);flex:none}
 header h1 small{display:block;font-size:12px;font-weight:500;color:var(--sub);letter-spacing:0;margin-top:1px}
 header .reset{background:var(--fill);border:0;color:var(--navy);font-weight:700;border-radius:999px;padding:8px 14px;min-height:38px}
 main{padding:16px 14px calc(48px + env(safe-area-inset-bottom))}
@@ -119,7 +119,7 @@ footer{line-height:1.7;color:#8a94a6}
 </style>
 </head>
 <body>
-<header><h1><span class="logo">📠</span><span>보험금 청구 도우미<small>청구서 · 서명 · 서류를 팩스 한 번에</small></span></h1><button class="reset" id="resetAll" type="button">새 고객</button></header>
+<header><h1><img class="logo" src="logo.png" alt="천진사업단 마크"><span>천진 보험금 청구 도우미<small>청구서 · 서명 · 서류를 팩스 한 번에</small></span></h1><button class="reset" id="resetAll" type="button">새 고객</button></header>
 <main>
 
 <section class="card" id="s1">
